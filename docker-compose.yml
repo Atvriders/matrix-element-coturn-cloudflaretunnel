@@ -1,0 +1,95 @@
+services:
+
+  # ── Synapse (Matrix homeserver) ──────────────────────────────────
+  synapse:
+    image: matrixdotorg/synapse:latest
+    container_name: synapse
+    restart: unless-stopped
+    environment:
+      SYNAPSE_SERVER_NAME: ${MATRIX_DOMAIN}
+      SYNAPSE_REPORT_STATS: "no"
+    volumes:
+      - synapse_data:/data
+    depends_on:
+      - synapse_db
+    networks:
+      - matrix_net
+
+  # ── PostgreSQL (Synapse database) ────────────────────────────────
+  synapse_db:
+    image: postgres:16-alpine
+    container_name: synapse_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: synapse
+      POSTGRES_USER: synapse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - synapse_db_data:/var/lib/postgresql/data
+    networks:
+      - matrix_net
+
+  # ── Element Web (Matrix client) ──────────────────────────────────
+  element:
+    image: vectorim/element-web:latest
+    container_name: element
+    restart: unless-stopped
+    volumes:
+      - ./element-config.json:/app/config.json:ro
+    networks:
+      - matrix_net
+
+  # ── Coturn (TURN/STUN server for VoIP/video) ─────────────────────
+  coturn:
+    image: coturn/coturn:latest
+    container_name: coturn
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./coturn.conf:/etc/coturn/turnserver.conf:ro
+      - coturn_data:/var/lib/coturn
+    environment:
+      DETECT_EXTERNAL_IP: "yes"
+
+  # ── Nginx (reverse proxy + TLS termination) ──────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - certbot_webroot:/var/www/certbot:ro
+    depends_on:
+      - synapse
+      - element
+    networks:
+      - matrix_net
+
+  # ── Certbot (Let's Encrypt TLS certs) ────────────────────────────
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    volumes:
+      - ./nginx/ssl:/etc/letsencrypt
+      - certbot_webroot:/var/www/certbot
+    entrypoint: >
+      sh -c "trap exit TERM;
+             while :; do
+               certbot renew --webroot -w /var/www/certbot --quiet;
+               sleep 12h;
+             done"
+
+volumes:
+  synapse_data:
+  synapse_db_data:
+  coturn_data:
+  certbot_webroot:
+
+networks:
+  matrix_net:
+    driver: bridge
