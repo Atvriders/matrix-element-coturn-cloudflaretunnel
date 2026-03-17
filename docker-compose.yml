@@ -12,6 +12,8 @@ services:
       - synapse_data:/data
     depends_on:
       - synapse_db
+    ports:
+      - "127.0.0.1:8008:8008"   # Cloudflare Tunnel → http://localhost:8008
     networks:
       - matrix_net
 
@@ -37,58 +39,75 @@ services:
     restart: unless-stopped
     volumes:
       - ./element-config.json:/app/config.json:ro
+    ports:
+      - "127.0.0.1:8080:80"     # Cloudflare Tunnel → http://localhost:8080
     networks:
       - matrix_net
 
   # ── Coturn (TURN/STUN server for VoIP/video) ─────────────────────
+  # NOTE: Cloudflare Tunnels do not support UDP.
+  # Coturn must use host networking and clients must reach it via your
+  # server's public IP directly (not through the Cloudflare tunnel).
   coturn:
     image: coturn/coturn:latest
     container_name: coturn
     restart: unless-stopped
-    network_mode: host
+    network_mode: host          # exposes 3478/udp, 5349/udp, relay range directly
     volumes:
       - ./coturn.conf:/etc/coturn/turnserver.conf:ro
       - coturn_data:/var/lib/coturn
     environment:
       DETECT_EXTERNAL_IP: "yes"
 
-  # ── Nginx (reverse proxy + TLS termination) ──────────────────────
-  nginx:
-    image: nginx:alpine
-    container_name: nginx
+  # ── LiveKit (SFU for group calls / screen share) ──────────────────
+  # Signaling (7880) goes through Cloudflare Tunnel.
+  # Media UDP and TCP fallback must be exposed directly — open these
+  # ports in your firewall: 7881/tcp, 50000-50200/udp
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: livekit
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
+    command: --config /etc/livekit/livekit.yaml
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./nginx/ssl:/etc/nginx/ssl:ro
-      - certbot_webroot:/var/www/certbot:ro
-    depends_on:
-      - synapse
-      - element
+      - ./livekit.yaml:/etc/livekit/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"          # WS signaling → Cloudflare Tunnel
+      - "7881:7881"                      # TCP media fallback (direct)
+      - "50000-50200:50000-50200/udp"   # WebRTC media relay (direct)
     networks:
       - matrix_net
 
-  # ── Certbot (Let's Encrypt TLS certs) ────────────────────────────
-  certbot:
-    image: certbot/certbot:latest
-    container_name: certbot
-    volumes:
-      - ./nginx/ssl:/etc/letsencrypt
-      - certbot_webroot:/var/www/certbot
-    entrypoint: >
-      sh -c "trap exit TERM;
-             while :; do
-               certbot renew --webroot -w /var/www/certbot --quiet;
-               sleep 12h;
-             done"
+  # ── Element Call (group call / screen share UI) ──────────────────
+  # Cloudflare Tunnel → http://localhost:8090
+  element-call:
+    image: ghcr.io/vector-im/element-call:latest
+    container_name: element-call
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8080"          # Element Call SPA → Cloudflare Tunnel
+    networks:
+      - matrix_net
+
+  # ── lk-jwt-service (Matrix → LiveKit token bridge) ───────────────
+  # Synapse forwards /_matrix/client/.../livekit/jwt requests here.
+  # Cloudflare Tunnel → http://localhost:8089
+  livekit-jwt:
+    image: ghcr.io/element-hq/lk-jwt-service:latest
+    container_name: livekit-jwt
+    restart: unless-stopped
+    environment:
+      LIVEKIT_URL: wss://${LIVEKIT_HOST}
+      LIVEKIT_KEY: ${LIVEKIT_KEY}
+      LIVEKIT_SECRET: ${LIVEKIT_SECRET}
+    ports:
+      - "127.0.0.1:8089:8080"          # JWT service → Cloudflare Tunnel
+    networks:
+      - matrix_net
 
 volumes:
   synapse_data:
   synapse_db_data:
   coturn_data:
-  certbot_webroot:
 
 networks:
   matrix_net:

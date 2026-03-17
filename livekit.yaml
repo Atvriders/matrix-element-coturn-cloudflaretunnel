@@ -1,0 +1,21 @@
+# LiveKit Server Configuration
+# Replace LIVEKIT_KEY_HERE and LIVEKIT_SECRET_HERE with the same values
+# you set in your .env file for LIVEKIT_KEY and LIVEKIT_SECRET.
+
+port: 7880
+
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50200
+  use_external_ip: true
+
+keys:
+  LIVEKIT_KEY_HERE: LIVEKIT_SECRET_HERE
+
+logging:
+  level: info
+  pion_level: error
+
+# Optional: limit to your server's public IP to prevent misuse
+# node_ip: 1.2.3.4

@@ -28,6 +28,10 @@
     "https://matrix.org": false,
     "https://matrix-client.matrix.org": false
   },
+  "element_call": {
+    "url": "https://call.example.com",
+    "use_exclusively": false
+  },
   "terms_and_conditions_links": [],
   "hostSignup": {
     "brand": "Element Home",
