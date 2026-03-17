@@ -1,4 +1,13 @@
+# Secrets / environment
 .env
-nginx/ssl/
+
+# Generated from templates by setup.sh (may contain secrets)
+coturn.conf
+livekit.yaml
+element-config.json
+synapse-overrides.yaml
+
+# Synapse runtime data (contains signing keys)
 synapse_data/
+
 *.log

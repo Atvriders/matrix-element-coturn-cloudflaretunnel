@@ -1,0 +1,36 @@
+# Synapse overrides — generated from synapse-overrides.yaml.template by setup.sh
+# Do not edit directly; edit the template and re-run setup.sh
+
+# ── Database ─────────────────────────────────────────────────────
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: ${POSTGRES_PASSWORD}
+    database: synapse
+    host: synapse_db
+    cp_min: 5
+    cp_max: 10
+
+# ── Registration ─────────────────────────────────────────────────
+enable_registration: false
+registration_shared_secret: "${SYNAPSE_REGISTRATION_SHARED_SECRET}"
+
+# ── Security ─────────────────────────────────────────────────────
+macaroon_secret_key: "${SYNAPSE_MACAROON_SECRET}"
+
+# ── TURN (1:1 calls) ─────────────────────────────────────────────
+turn_uris:
+  - "turn:${TURN_HOST}:${TURN_PORT}?transport=udp"
+  - "turn:${TURN_HOST}:${TURN_PORT}?transport=tcp"
+  - "turns:${TURN_HOST}:${TURNS_PORT}?transport=udp"
+  - "turns:${TURN_HOST}:${TURNS_PORT}?transport=tcp"
+turn_shared_secret: "${TURN_SHARED_SECRET}"
+turn_user_lifetime: 86400000
+turn_allow_guests: false
+
+# ── LiveKit (group calls / screen share) ─────────────────────────
+experimental_features:
+  msc3266_enabled: true
+
+livekit_jwt_service_url: "http://livekit-jwt:8080"
