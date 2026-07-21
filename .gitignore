@@ -5,6 +5,7 @@
 coturn.conf
 livekit.yaml
 element-config.json
+element-call-config.json
 synapse-overrides.yaml
 
 # Synapse runtime data (contains signing keys)

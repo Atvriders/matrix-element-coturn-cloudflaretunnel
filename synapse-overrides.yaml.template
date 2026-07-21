@@ -7,13 +7,16 @@ database:
   args:
     user: synapse
     password: ${POSTGRES_PASSWORD}
-    database: synapse
+    dbname: synapse
     host: synapse_db
     cp_min: 5
     cp_max: 10
 
 # ── Registration ─────────────────────────────────────────────────
 enable_registration: false
+# registration_shared_secret enables remote ADMIN account creation via
+# /_synapse/admin/v1/register even with registration disabled above. It is
+# used to bootstrap the first user (register_new_matrix_user).
 registration_shared_secret: "${SYNAPSE_REGISTRATION_SHARED_SECRET}"
 
 # ── Security ─────────────────────────────────────────────────────
@@ -23,14 +26,34 @@ macaroon_secret_key: "${SYNAPSE_MACAROON_SECRET}"
 turn_uris:
   - "turn:${TURN_HOST}:${TURN_PORT}?transport=udp"
   - "turn:${TURN_HOST}:${TURN_PORT}?transport=tcp"
-  - "turns:${TURN_HOST}:${TURNS_PORT}?transport=udp"
-  - "turns:${TURN_HOST}:${TURNS_PORT}?transport=tcp"
 turn_shared_secret: "${TURN_SHARED_SECRET}"
 turn_user_lifetime: 86400000
 turn_allow_guests: false
 
 # ── LiveKit (group calls / screen share) ─────────────────────────
+# public_baseurl is required for Synapse to serve /.well-known/matrix/client
+# at all. serve_server_wellknown serves /.well-known/matrix/server ->
+# <public_baseurl host>:443. extra_well_known_client_content advertises the
+# lk-jwt-service PUBLIC url (reached through the Cloudflare Tunnel) as the
+# MSC4143 rtc_foci for Element Call — NOT the LiveKit SFU wss:// URL and NOT
+# a container-internal URL.
+public_baseurl: "https://${SYNAPSE_HOST}"
+serve_server_wellknown: true
+extra_well_known_client_content:
+  "org.matrix.msc4143.rtc_foci":
+    - type: "livekit"
+      livekit_service_url: "https://${LIVEKIT_JWT_HOST}"
+
 experimental_features:
   msc3266_enabled: true
+  msc4222_enabled: true
 
-livekit_jwt_service_url: "http://livekit-jwt:8080"
+# MSC4140 delayed events + Element Call-recommended rate limits
+# (per element-call docs/self_hosting.md).
+max_event_delay_duration: 24h
+rc_message:
+  per_second: 0.5
+  burst_count: 30
+rc_delayed_event_mgmt:
+  per_second: 1
+  burst_count: 20

@@ -28,7 +28,7 @@
     "https://${SYNAPSE_HOST}": false
   },
   "element_call": {
-    "url": "https://${ELEMENT_CALL_HOST}",
+    "guest_spa_url": "https://${ELEMENT_CALL_HOST}",
     "use_exclusively": false
   },
   "terms_and_conditions_links": [],

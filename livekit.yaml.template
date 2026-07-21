@@ -1,5 +1,10 @@
 port: 7880
 
+# Keeps the HTTP/WebSocket signaling listener loopback-only under host
+# networking (cloudflared reaches it at localhost:7880); RTC media ports
+# are unaffected.
+bind_addresses: ["127.0.0.1"]
+
 rtc:
   tcp_port: 7881
   port_range_start: 50000

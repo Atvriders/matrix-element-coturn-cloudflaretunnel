@@ -1,0 +1,11 @@
+{
+  "default_server_config": {
+    "m.homeserver": {
+      "base_url": "https://${SYNAPSE_HOST}",
+      "server_name": "${MATRIX_DOMAIN}"
+    }
+  },
+  "livekit": {
+    "livekit_service_url": "https://${LIVEKIT_JWT_HOST}"
+  }
+}
